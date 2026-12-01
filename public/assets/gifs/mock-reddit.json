@@ -20,6 +20,149 @@
             "reddit_video": null
           }
         }
+      },
+      {
+        "data": {
+          "author": "mock_gradients",
+          "name": "t3_mock02",
+          "permalink": "/r/gifs/comments/mock02/gradiente_en_espiral/",
+          "title": "Gradiente en espiral (url .gifv: se convierte a .mp4)",
+          "thumbnail": "/assets/gifs/gradients.jpg",
+          "url": "/assets/gifs/gradients.gifv",
+          "num_comments": 12,
+          "preview": null,
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_fractals",
+          "name": "t3_mock03",
+          "permalink": "/r/gifs/comments/mock03/zoom_mandelbrot/",
+          "title": "Zoom al fractal de Mandelbrot (url .webm: se convierte a .mp4)",
+          "thumbnail": "/assets/gifs/mandelbrot.jpg",
+          "url": "/assets/gifs/mandelbrot.webm",
+          "num_comments": 5,
+          "preview": null,
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_automata",
+          "name": "t3_mock04",
+          "permalink": "/r/gifs/comments/mock04/juego_de_la_vida/",
+          "title": "Juego de la vida (video en secure_media.reddit_video)",
+          "thumbnail": "/assets/gifs/life.jpg",
+          "url": "https://v.redd.it/mock04",
+          "num_comments": 31,
+          "preview": null,
+          "secure_media": {
+            "reddit_video": {
+              "is_gif": true,
+              "fallback_url": "/assets/gifs/life.mp4"
+            }
+          },
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_plasma",
+          "name": "t3_mock05",
+          "permalink": "/r/gifs/comments/mock05/plasma/",
+          "title": "Plasma (video en media.reddit_video)",
+          "thumbnail": "/assets/gifs/plasma.jpg",
+          "url": "https://v.redd.it/mock05",
+          "num_comments": 8,
+          "preview": null,
+          "secure_media": null,
+          "media": {
+            "reddit_video": {
+              "is_gif": true,
+              "fallback_url": "/assets/gifs/plasma.mp4"
+            }
+          }
+        }
+      },
+      {
+        "data": {
+          "author": "mock_ball",
+          "name": "t3_mock06",
+          "permalink": "/r/gifs/comments/mock06/pelota_rebotando/",
+          "title": "Pelota rebotando (video en preview.reddit_video_preview)",
+          "thumbnail": "/assets/gifs/ball.jpg",
+          "url": "https://i.redd.it/mock06.gif",
+          "num_comments": 2,
+          "preview": {
+            "reddit_video_preview": {
+              "is_gif": true,
+              "fallback_url": "/assets/gifs/ball.mp4"
+            }
+          },
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_rings",
+          "name": "t3_mock07",
+          "permalink": "/r/gifs/comments/mock07/circulos_hipnoticos/",
+          "title": "Círculos hipnóticos (thumbnail 'default': usa /assets/default.png)",
+          "thumbnail": "default",
+          "url": "/assets/gifs/rings.mp4",
+          "num_comments": 0,
+          "preview": null,
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_sensitive",
+          "name": "t3_mock08",
+          "permalink": "/r/gifs/comments/mock08/marcado_nsfw/",
+          "title": "Post marcado como NSFW (thumbnail 'nsfw': usa /assets/nsfw.png)",
+          "thumbnail": "nsfw",
+          "url": "/assets/gifs/mandelbrot.mp4",
+          "num_comments": 14,
+          "preview": null,
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_text",
+          "name": "t3_mock09",
+          "permalink": "/r/gifs/comments/mock09/thumbnail_no_valido/",
+          "title": "Thumbnail no válido ('self' no es .jpg ni .png: cae a /assets/default.png)",
+          "thumbnail": "self",
+          "url": "/assets/gifs/gradients.mp4",
+          "num_comments": 1,
+          "preview": null,
+          "secure_media": null,
+          "media": null
+        }
+      },
+      {
+        "data": {
+          "author": "mock_image",
+          "name": "t3_mock10",
+          "permalink": "/r/gifs/comments/mock10/solo_imagen/",
+          "title": "[No debe aparecer] Post de imagen sin video: getBestSrcForGif devuelve null y se filtra",
+          "thumbnail": "https://b.thumbs.redditmedia.com/mock10.jpg",
+          "url": "https://i.redd.it/mock10.jpg",
+          "num_comments": 3,
+          "preview": {
+            "images": []
+          },
+          "secure_media": null,
+          "media": null
+        }
       }
     ]
   }
