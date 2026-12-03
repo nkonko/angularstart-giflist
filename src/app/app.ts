@@ -14,12 +14,11 @@ export class App {
   snackBar = inject(MatSnackBar);
 
   constructor() {
-    effect(() => {
-      const error = this.redditService.error();
-
-      if (error !== null) {
-        this.snackBar.open(error, 'Dismiss', { duration: 2000 });
-      }
-    });
+    // effect(() => {
+    //   const error = this.redditService.error();
+    //   if (error !== null) {
+    //     this.snackBar.open(error, 'Dismiss', { duration: 2000 });
+    //   }
+    // });
   }
 }
