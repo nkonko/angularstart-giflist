@@ -1,8 +1,21 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Gif, RedditPost, RedditResponse } from '../interfaces';
-import { EMPTY, Observable, Subject, catchError, concatMap, map, startWith } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  concatMap,
+  debounceTime,
+  distinctUntilChanged,
+  expand,
+  map,
+  reduce,
+  startWith,
+  switchMap,
+} from 'rxjs';
+import { FormControl } from '@angular/forms';
 
 export interface GifsState {
   gifs: Gif[];
@@ -13,38 +26,164 @@ export interface GifsState {
 
 @Injectable({ providedIn: 'root' })
 export class RedditService {
+  public subredditFormControl = new FormControl();
+
   private http = inject(HttpClient);
+  private gifsPerPage = 5;
 
-  // state
-  private state = signal<GifsState>({
-    gifs: [],
-    error: null,
-    loading: true,
-    lastKnownGif: null,
-  });
-
-  // selectors
-  gifs = computed(() => this.state().gifs);
-  error = computed(() => this.state().error);
-  loading = computed(() => this.state().loading);
-  lastKnownGif = computed(() => this.state().lastKnownGif);
-
-  //sources
-  public pagination$ = new Subject<string | null>();
-  private gifsLoaded$ = this.pagination$.pipe(
-    startWith(null),
-    concatMap((lastKnownGif) => this.fetchFromReddit('gifs', lastKnownGif, 20)),
+  private subredditChanged$ = this.subredditFormControl.valueChanges.pipe(
+    debounceTime(300),
+    distinctUntilChanged(),
+    startWith('gifs'),
+    map((subreddit: string) => (subreddit.length ? subreddit : 'gifs')),
   );
 
-  constructor() {
-    //reducers
-    this.gifsLoaded$.pipe(takeUntilDestroyed()).subscribe((response) =>
-      this.state.update((state) => ({
-        ...state,
-        gifs: [...state.gifs, ...response.gifs],
-        loading: false,
-        lastKnownGif: response.lastKnownGif,
-      })),
+  subreddit = toSignal(this.subredditChanged$);
+
+  // // state
+  // private state = signal<GifsState>({
+  //   gifs: [],
+  //   error: null,
+  //   loading: true,
+  //   lastKnownGif: null,
+  // });
+
+  // // selectors
+  // gifs = computed(() => this.state().gifs);
+  // error = computed(() => this.state().error);
+  // loading = computed(() => this.state().loading);
+  // lastKnownGif = computed(() => this.state().lastKnownGif);
+
+  paginatedAfter = linkedSignal({
+    source: this.subreddit,
+    computation: () => null as string | null,
+  });
+
+  gifsLoaded = rxResource({
+    params: () => ({
+      subreddit: this.subreddit(),
+      paginatedAfter: this.paginatedAfter(),
+    }),
+    stream: ({ params }) =>
+      this.fetchRecursivelyFromReddit(params.subreddit!, params.paginatedAfter),
+  });
+
+  gifs = linkedSignal<ReturnType<typeof this.gifsLoaded.value>, Gif[]>({
+    source: this.gifsLoaded.value,
+    computation: (source, prev) => {
+      // initial and page loads
+      if (typeof source === 'undefined') return prev?.value ?? [];
+
+      // clear on subreddit change
+      if (!prev || !prev.value[0]?.permalink.startsWith(`/r/${source.subreddit}`))
+        return source.gifs;
+
+      // accumulate values on paginate
+      return [...prev.value, ...source.gifs];
+    },
+  });
+
+  //sources
+  // public pagination$ = new Subject<string | null>();
+  // private error$ = new Subject<string | null>();
+
+  // private gifsLoaded$ = this.subredditChanged$.pipe(
+  //   switchMap((subreddit) =>
+  //     this.pagination$.pipe(
+  //       startWith(null),
+  //       concatMap((lastKnownGif) =>
+  //         this.fetchFromReddit(subreddit, lastKnownGif, 20).pipe(
+  //           expand((response, index) => {
+  //             const { gifs, gifsRequired, lastKnownGif } = response;
+  //             const remainingGifsToFetch = gifsRequired - gifs.length;
+  //             const maxAttempts = 15;
+
+  //             const shouldKeepTrying =
+  //               remainingGifsToFetch > 0 && index < maxAttempts && lastKnownGif !== null;
+
+  //             return shouldKeepTrying
+  //               ? this.fetchFromReddit(subreddit, lastKnownGif, remainingGifsToFetch)
+  //               : EMPTY;
+  //           }),
+  //         ),
+  //       ),
+  //     ),
+  //   ),
+  // );
+
+  // constructor() {
+  //   //reducers
+  //   this.gifsLoaded$.pipe(takeUntilDestroyed()).subscribe((response) =>
+  //     this.state.update((state) => ({
+  //       ...state,
+  //       gifs: [...state.gifs, ...response.gifs],
+  //       loading: false,
+  //       lastKnownGif: response.lastKnownGif,
+  //     })),
+  //   );
+
+  //   this.subredditChanged$.pipe(takeUntilDestroyed()).subscribe(() => {
+  //     this.state.update((state) => ({
+  //       ...state,
+  //       loading: true,
+  //       gifs: [],
+  //       lastKnownGif: null,
+  //     }));
+  //   });
+
+  //   this.error$.pipe(takeUntilDestroyed()).subscribe((error) =>
+  //     this.state.update((state) => ({
+  //       ...state,
+  //       error,
+  //     })),
+  //   );
+  // }
+
+  private fetchRecursivelyFromReddit(subreddit: string, paginateAfter: string | null) {
+    return this.fetchFromReddit(subreddit, paginateAfter, this.gifsPerPage).pipe(
+      // A single request might not give us enough valid gifs for a
+      // full page, as not every post is a valid gif
+      // Keep fetching more data until we do have enough for a page
+      expand((response, index) => {
+        const { gifs, gifsRequired, paginateAfter } = response;
+        const remainingGifsToFetch = gifsRequired - gifs.length;
+        const maxAttempts = 5;
+
+        const shouldKeepTrying =
+          remainingGifsToFetch > 0 && index < maxAttempts && paginateAfter !== null;
+
+        return shouldKeepTrying
+          ? this.fetchFromReddit(subreddit, paginateAfter, remainingGifsToFetch)
+          : EMPTY;
+      }),
+      map((response) => {
+        const { gifs, gifsRequired } = response;
+        const remainingGifsToFetch = gifsRequired - gifs.length;
+
+        if (remainingGifsToFetch < 0) {
+          // trim to page size
+          const trimmedGifs = response.gifs.slice(0, remainingGifsToFetch);
+          return {
+            ...response,
+            gifs: trimmedGifs,
+            paginateAfter: trimmedGifs[trimmedGifs.length - 1].name,
+          };
+        }
+
+        return response;
+      }),
+      reduce(
+        (acc, curr) => ({
+          ...curr,
+          gifs: [...acc.gifs, ...curr.gifs],
+        }),
+        {
+          gifs: [] as Gif[],
+          paginateAfter: null as string | null,
+          gifsRequired: this.gifsPerPage,
+          subreddit: 'gifs',
+        },
+      ),
     );
   }
 
@@ -55,15 +194,20 @@ export class RedditService {
           (after ? `&after=${after}` : ''),
       )
       .pipe(
-        catchError((err) => EMPTY),
+        // catchError((err) => {
+        //   this.handleError(err);
+        //   return EMPTY;
+        // }),
         map((response) => {
           const posts = response.data.children;
-          const lastKnownGif = posts.length ? posts[posts.length - 1].data.name : null;
+          let gifs = this.convertRedditPostsToGifs(posts);
+          const paginateAfter = posts.length ? posts[posts.length - 1].data.name : null;
 
           return {
-            gifs: this.convertRedditPostsToGifs(posts),
+            gifs,
             gifsRequired,
-            lastKnownGif,
+            paginateAfter,
+            subreddit,
           };
         }),
       );
@@ -126,4 +270,15 @@ export class RedditService {
     // No useable formats available
     return null;
   }
+
+  // private handleError(err: HttpErrorResponse) {
+  //   // Handle specific error cases
+  //   if (err.status === 404 && err.url) {
+  //     this.error$.next(`Failed to load gifs for /r/${err.url.split('/')[4]}`);
+  //     return;
+  //   }
+
+  //   // Generic error if no cases match
+  //   this.error$.next(err.statusText);
+  // }
 }

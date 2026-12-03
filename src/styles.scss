@@ -37,3 +37,18 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+.toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.grid-container {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1;
+}
+
+@media (min-width: 600px) {
+  .grid-container {
+    grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+  }
+}
